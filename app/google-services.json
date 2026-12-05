@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "900663370145",
+    "project_id": "my-life-fa2e7",
+    "storage_bucket": "my-life-fa2e7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900663370145:android:3ccb7bc9210891b321abe0",
+        "android_client_info": {
+          "package_name": "com.mylife.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpTgxL5qYP7JzMsmoGBe5uERWDCZ4M_E4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

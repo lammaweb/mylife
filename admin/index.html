@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MyLife – لوحة المسؤول</title>
+<style>
+:root{--bg:#F4F4EF;--card:#fff;--line:#E7E8DD;--ink:#111;--mut:#77786E;--lime:#D7F25A;--pri:#F2742F;--ok:#3F9B2F;--bad:#E5484D;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#111210;--card:#1C1D19;--line:#2B2D25;--ink:#F2F3EA;--mut:#9A9C8E;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,'Segoe UI',Tahoma,sans-serif}
+header{background:#111;color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}header b{color:var(--lime);font-size:18px}
+main{max-width:980px;margin:0 auto;padding:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}.grid .card{margin:0}.big{font-size:28px;font-weight:700}.mut{color:var(--mut);font-size:13px}
+button,input,textarea{font:inherit}input,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0}
+button{border:0;border-radius:12px;padding:8px 14px;cursor:pointer;background:#111;color:var(--lime)}button.alt{background:var(--line);color:var(--ink)}button.on{background:var(--lime);color:#111}button.red{background:var(--bad);color:#fff}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row .t{flex:1;min-width:180px}
+.pill{font-size:12px;padding:2px 10px;border-radius:20px;background:rgba(63,155,47,.15);color:var(--ok)}.pill.b{background:rgba(229,72,77,.15);color:var(--bad)}
+#login{max-width:360px;margin:60px auto}.hide{display:none}
+</style>
+</head>
+<body>
+<header><b>MyLife · لوحة المسؤول</b><span id="who" class="mut"></span><button id="out" class="alt hide">خروج</button></header>
+<main>
+  <div id="login" class="card"><h2>تسجيل دخول المسؤول</h2>
+    <input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+    <input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+    <button id="go">دخول</button><p id="msg" class="mut"></p></div>
+  <div id="app" class="hide">
+    <div class="grid" id="stats"></div>
+    <div class="tabs"><button data-t="u" class="on">المستخدمين</button><button data-t="t" class="alt">الدعم</button><button data-t="r" class="alt">التحديثات</button></div>
+    <div id="pane"></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+let users=[],tickets=[],tab='u',q='',unsub=[];
+// بناء عناصر DOM بدون innerHTML عشان بيانات المستخدمين ما تتنفذش كـ HTML
+const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k=='class')e.className=v;else e.setAttribute(k,v)}kids.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e};
+$('go').onclick=async()=>{$('msg').textContent='';try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)}catch(e){$('msg').textContent='بيانات الدخول غير صحيحة'}};
+$('out').onclick=()=>auth.signOut();
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.className=x==b?'on':'alt');render()});
+auth.onAuthStateChanged(async u=>{unsub.forEach(f=>f());unsub=[];
+ if(!u){$('login').classList.remove('hide');$('app').classList.add('hide');$('out').classList.add('hide');$('who').textContent='';return}
+ const me=await db.collection('users').doc(u.uid).get();
+ if(!me.exists||me.data().role!=='admin'){await auth.signOut();$('msg').textContent='هذا الحساب ليس مسؤولاً';return}
+ $('login').classList.add('hide');$('app').classList.remove('hide');$('out').classList.remove('hide');$('who').textContent=u.email;
+ unsub.push(db.collection('users').orderBy('createdAt','desc').limit(300).onSnapshot(s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.error(e)));
+ unsub.push(db.collection('tickets').orderBy('createdAt','desc').limit(200).onSnapshot(s=>{tickets=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.error(e)));
+});
+const feat=(u,k)=>!(u.features&&u.features[k]===false);
+function render(){
+ const open=tickets.filter(t=>t.status==='open').length;
+ $('stats').replaceChildren(
+  h('div',{class:'card'},h('div',{class:'mut'},'المسجلين'),h('div',{class:'big'},users.length)),
+  h('div',{class:'card'},h('div',{class:'mut'},'نشطين'),h('div',{class:'big'},users.filter(u=>u.active!==false).length)),
+  h('div',{class:'card'},h('div',{class:'mut'},'مشاكل مفتوحة'),h('div',{class:'big',style:'color:var(--pri)'},open)));
+ const p=$('pane');
+ if(tab=='u'){const s=h('input',{placeholder:'بحث بالاسم أو البريد',value:q});s.oninput=()=>{q=s.value;render();setTimeout(()=>{const i=document.querySelector('#pane input');i&&(i.focus(),i.setSelectionRange(q.length,q.length))})};
+  const list=users.filter(u=>(u.name+' '+u.email).toLowerCase().includes(q.toLowerCase()));
+  p.replaceChildren(s,...list.map(u=>h('div',{class:'card'},h('div',{class:'row'},
+   h('div',{class:'t'},h('b',{},u.name||'-'),h('div',{class:'mut'},u.email||''),h('div',{class:'mut'},[u.age?'السن '+u.age:'',u.role=='admin'?'مسؤول':''].filter(Boolean).join(' · '))),
+   h('span',{class:'pill'+(u.active===false?' b':'')},u.active===false?'موقوف':'مفعّل'),
+   h('button',{class:u.active===false?'':'red',onclick:()=>db.collection('users').doc(u.id).update({active:u.active===false})},u.active===false?'تفعيل':'إيقاف'),
+   ...['clock','calendar'].map(k=>h('button',{class:feat(u,k)?'on':'alt',onclick:()=>db.collection('users').doc(u.id).update({['features.'+k]:!feat(u,k)})},(k=='clock'?'الساعة ':'التقويم ')+(feat(u,k)?'✓':'✗'))))))) }
+ if(tab=='t'){p.replaceChildren(...(tickets.length?tickets.map(t=>{const r=h('textarea',{placeholder:'رد للمستخدم (اختياري)',rows:2});
+  return h('div',{class:'card'},h('div',{class:'row'},h('div',{class:'t'},h('b',{},t.name||'-'),h('div',{},t.message||'')),
+   h('span',{class:'pill'+(t.status==='open'?' b':'')},t.status==='open'?'مفتوحة':'تم الحل')),
+   t.status==='open'?h('div',{},r,h('button',{onclick:()=>db.collection('tickets').doc(t.id).update({status:'resolved',reply:r.value.trim(),resolvedAt:firebase.firestore.FieldValue.serverTimestamp()})},'تم الحل')):(t.reply?h('div',{class:'mut'},'الرد: '+t.reply):''))}):[h('p',{class:'mut'},'لا توجد مشاكل')]))}
+ if(tab=='r'){const mv=h('input',{placeholder:'الحد الأدنى للإصدار المدعوم مثل 0.2.0',dir:'ltr'}),msg=h('input',{placeholder:'رسالة للمستخدمين (اختياري)'});
+  db.collection('config').doc('app').get().then(d=>{if(d.exists){mv.value=d.data().minVersion||'';msg.value=d.data().message||''}});
+  p.replaceChildren(h('div',{class:'card'},h('b',{},'التحديثات'),h('p',{class:'mut'},'الإصدارات بتنزل من GitHub Releases (ادفع tag مثل v0.2.0). هنا بتحدد الحد الأدنى الإجباري فقط: أي مستخدم أقل منه يتطلب منه التحديث.'),mv,msg,
+   h('button',{onclick:async()=>{const v=mv.value.trim();if(v&&!/^\d+(\.\d+){0,2}$/.test(v)){alert('صيغة الإصدار غير صحيحة');return}await db.collection('config').doc('app').set({minVersion:v||null,message:msg.value.trim()},{merge:true});alert('تم الحفظ')}},'حفظ'))) }
+}
+</script>
+</body>
+</html>
