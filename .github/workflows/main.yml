@@ -23,28 +23,26 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Generate new keystore
+      - name: Generate and print new keystore Base64
         run: |
+          rm -f release.jks
           keytool -genkeypair -v -keystore release.jks \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -alias mylife \
             -storepass "MyLife@2026" \
             -keypass "MyLife@2026" \
             -dname "CN=MyLife, OU=App, O=MyLife, L=Cairo, S=Cairo, C=EG"
-          echo "NEW_KEYSTORE_BASE64:"
+          echo "=== COPY BELOW THIS LINE ==="
           base64 -w 0 release.jks
           echo ""
+          echo "=== COPY ABOVE THIS LINE ==="
 
-      - name: Decode release keystore
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
-
-      - name: Build Release APK
+      - name: Build Release APK with new keystore
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: "MyLife@2026"
+          KEY_ALIAS: "mylife"
+          KEY_PASSWORD: "MyLife@2026"
         run: |
           if [ ! -f ./gradlew ]; then
             gradle wrapper --gradle-version 8.9 --distribution-type bin
