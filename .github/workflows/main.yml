@@ -23,6 +23,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate new keystore
+        run: |
+          keytool -genkeypair -v -keystore release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias mylife \
+            -storepass "MyLife@2026" \
+            -keypass "MyLife@2026" \
+            -dname "CN=MyLife, OU=App, O=MyLife, L=Cairo, S=Cairo, C=EG"
+          echo "NEW_KEYSTORE_BASE64:"
+          base64 -w 0 release.jks
+          echo ""
+
       - name: Decode release keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
@@ -31,7 +43,7 @@ jobs:
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: mylife
+          KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ ! -f ./gradlew ]; then
