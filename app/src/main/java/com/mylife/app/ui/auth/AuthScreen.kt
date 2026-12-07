@@ -108,7 +108,7 @@ fun AuthScreen(repo: AuthRepository) {
                 Spacer(Modifier.height(12.dp))
                 Button(
                     enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime),
+                    colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg),
                     onClick = {
                         msg = null; info = null
                         when {
@@ -156,9 +156,9 @@ private fun ModeSwitch(reg: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)) {
         listOf(false to t("تسجيل دخول", "Log in"), true to t("حساب جديد", "Sign up")).forEach { (v, l) ->
             val sel = reg == v
-            val bg by animateColorAsState(if (sel) SkyBlueDark else Color.Transparent, label = "seg")
+            val bg by animateColorAsState(if (sel) BtnBg else Color.Transparent, label = "seg")
             Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(bg).clickable { onChange(v) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Text(l, color = if (sel) Lime else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text(l, color = if (sel) BtnFg else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             }
         }
     }

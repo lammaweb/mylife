@@ -13,7 +13,8 @@ import androidx.navigation.compose.*
 import com.mylife.app.emergency.EmergencyScreen
 import com.mylife.app.t
 import com.mylife.app.ui.screens.*
-import com.mylife.app.ui.theme.Lime
+import com.mylife.app.ui.theme.*
+import androidx.compose.animation.core.tween
 
 enum class Screen(val route: String, val ar: String, val en: String, val icon: ImageVector, val bottom: Boolean) {
     Home("home", "الرئيسية", "Home", Icons.Filled.Home, true),
@@ -38,13 +39,13 @@ fun MyLifeRoot() {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (Screen.entries.firstOrNull { it.route == current }?.bottom == true) {
-                NavigationBar(containerColor = Color(0xFF111111)) {
+                NavigationBar(containerColor = NavBg) {
                     Screen.entries.filter { it.bottom }.forEach { s ->
                         NavigationBarItem(
                             selected = current == s.route, onClick = { go(s) },
                             icon = { Icon(s.icon, t(s.ar, s.en)) }, label = { Text(t(s.ar, s.en)) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color(0xFF111111), selectedTextColor = Lime, indicatorColor = Lime,
+                                selectedIconColor = SkyBlueDark, selectedTextColor = Lime, indicatorColor = Lime,
                                 unselectedIconColor = Color(0xFF9A9C8E), unselectedTextColor = Color(0xFF9A9C8E))
                         )
                     }
@@ -53,7 +54,7 @@ fun MyLifeRoot() {
         }
     ) { pad ->
         NavHost(nav, Screen.Home.route, Modifier.padding(pad),
-            enterTransition = { fadeIn() + slideInHorizontally { -it / 8 } }, exitTransition = { fadeOut() }) {
+            enterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 14 } }, exitTransition = { fadeOut(tween(200)) }) {
             composable(Screen.Home.route) { HomeScreen { go(it) } }
             composable(Screen.Notes.route) { NotesScreen() }
             composable(Screen.Tasks.route) { TasksScreen() }

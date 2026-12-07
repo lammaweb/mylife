@@ -30,6 +30,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import java.time.DayOfWeek
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +94,7 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                 }
                 if (session.role == "admin" && BuildConfig.ADMIN_URL.isNotBlank())
                     Button({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.ADMIN_URL))) }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("فتح لوحة المسؤول", "Open admin panel")) }
+                        colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("فتح لوحة المسؤول", "Open admin panel")) }
             }
         }
         item {
@@ -110,6 +117,8 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                 }
             }
         }
+        item { PaletteCard() }
+        item { ShiftCard() }
         item {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -177,5 +186,73 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                 }) { Text(t("إرسال", "Send")) }
             },
             dismissButton = { TextButton({ dialog = null }) { Text(t("إلغاء", "Cancel")) } })
+    }
+}
+
+@Composable
+private fun PaletteCard() {
+    val ctx = LocalContext.current
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(t("ألوان التطبيق", "App colors"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Palettes.forEach { p ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { AppSettings.setPalette(ctx, p.id) }) {
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(listOf(p.accent, p.primary)))
+                        .border(if (AppSettings.palette == p.id) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
+                    Text(t(p.nameAr, p.nameEn), fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShiftCard() {
+    val ctx = LocalContext.current
+    var start by remember { mutableStateOf("%02d:%02d".format(AppSettings.shiftStart / 60, AppSettings.shiftStart % 60)) }
+    var hours by remember { mutableStateOf(AppSettings.shiftHours.toString()) }
+    var warn by remember { mutableStateOf(AppSettings.warnHours.toString()) }
+    var limit by remember { mutableStateOf(AppSettings.limitHours.toString()) }
+    var err by remember { mutableStateOf(false) }
+    val days = listOf(
+        DayOfWeek.SATURDAY to ("سبت" to "Sat"), DayOfWeek.SUNDAY to ("أحد" to "Sun"), DayOfWeek.MONDAY to ("اثنين" to "Mon"),
+        DayOfWeek.TUESDAY to ("ثلاثاء" to "Tue"), DayOfWeek.WEDNESDAY to ("أربعاء" to "Wed"), DayOfWeek.THURSDAY to ("خميس" to "Thu"),
+        DayOfWeek.FRIDAY to ("جمعة" to "Fri")
+    )
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(t("ورديتك (للعمل بالليل: ابدأ 15:00 واجعلها 12 ساعة)", "Your shift"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(start, { start = it }, Modifier.fillMaxWidth(), label = { Text(t("بداية الوردية (HH:mm)", "Shift start (HH:mm)")) }, singleLine = true)
+        OutlinedTextField(hours, { hours = it }, Modifier.fillMaxWidth(), label = { Text(t("عدد ساعات الوردية", "Shift hours")) }, singleLine = true)
+        Text(t("أيام العمل", "Work days"), fontSize = 12.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            days.forEach { (d, l) ->
+                FilterChip(((AppSettings.workDays shr d.value) and 1) == 1,
+                    { AppSettings.setWorkDays(ctx, AppSettings.workDays xor (1 shl d.value)) }, { Text(t(l.first, l.second)) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("تنبيهات صحية لساعات العمل الطويلة", "Long-hours health alerts"), Modifier.weight(1f))
+            Switch(AppSettings.alertsOn, { AppSettings.setAlerts(ctx, it, AppSettings.warnHours, AppSettings.limitHours) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(warn, { warn = it }, Modifier.weight(1f), label = { Text(t("تنبيه عند (ساعة)", "Warn at (h)")) }, singleLine = true)
+            OutlinedTextField(limit, { limit = it }, Modifier.weight(1f), label = { Text(t("تنبيه شديد عند (ساعة)", "Limit at (h)")) }, singleLine = true)
+        }
+        if (err) Text(t("راجع الوقت (مثال 15:00) والساعات (١–٢٤) وتنبيه التحذير أقل من الشديد", "Check time, hours (1–24) and warn < limit"), color = MaterialTheme.colorScheme.error)
+        Button({
+            val pp = start.trim().split(":")
+            val h = pp.getOrNull(0)?.trim()?.toIntOrNull(); val m = pp.getOrNull(1)?.trim()?.toIntOrNull(); val hr = hours.trim().toIntOrNull()
+            val w = warn.trim().toIntOrNull(); val lm = limit.trim().toIntOrNull()
+            if (h == null || m == null || hr == null || w == null || lm == null || h !in 0..23 || m !in 0..59 || hr !in 1..24 || w !in 1..23 || lm !in 2..24 || w >= lm) err = true
+            else {
+                err = false
+                AppSettings.setShift(ctx, h * 60 + m, hr); AppSettings.setAlerts(ctx, AppSettings.alertsOn, w, lm)
+                Toast.makeText(ctx, t("تم الحفظ", "Saved"), Toast.LENGTH_SHORT).show()
+            }
+        }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("حفظ الوردية والتنبيهات", "Save")) }
     }
 }

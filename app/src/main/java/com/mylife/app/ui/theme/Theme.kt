@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -37,28 +39,44 @@ import com.mylife.app.AppSettings
 import com.mylife.app.health.Level
 import com.mylife.app.t
 
-val SkyBlue = Color(0xFFF2742F)       // برتقالي (الأساسي)
-val Lime = Color(0xFFD7F25A)
-val SkyBlueDark = Color(0xFF111111)
-val SkyBlueLight = Color(0xFFEDEFE0)
+data class Palette(
+    val id: Int, val nameAr: String, val nameEn: String,
+    val primary: Color, val primaryDark: Color, val accent: Color, val ink: Color,
+    val bgLight: Color, val tintLight: Color, val bgDark: Color, val tintDark: Color
+)
 
-private val Light = lightColorScheme(
-    primary = SkyBlue, onPrimary = Color.White, secondary = SkyBlueDark,
-    background = Color(0xFFF4F4EF), onBackground = Color(0xFF111111),
-    surface = Color.White, onSurface = Color(0xFF111111),
-    surfaceVariant = Color(0xFFE9EBDD), onSurfaceVariant = Color(0xFF77786E), error = Color(0xFFE5484D)
+val Palettes = listOf(
+    Palette(0, "محيطي", "Ocean", Color(0xFF0B7F8B), Color(0xFF35C4D0), Color(0xFF8DF0E0), Color(0xFF0B1F2E), Color(0xFFF2F7F8), Color(0xFFDDEFF0), Color(0xFF0A1620), Color(0xFF10252F)),
+    Palette(1, "بنفسجي", "Violet", Color(0xFF7C4DFF), Color(0xFFA98BFF), Color(0xFFD9C8FF), Color(0xFF1B1033), Color(0xFFF6F3FF), Color(0xFFE8E0FA), Color(0xFF120D1F), Color(0xFF1D1533)),
+    Palette(2, "زمردي", "Emerald", Color(0xFF178A56), Color(0xFF4CD08A), Color(0xFFB8F5C8), Color(0xFF0E2A1C), Color(0xFFF1F8F3), Color(0xFFDDEFE3), Color(0xFF0C1A12), Color(0xFF12261A)),
+    Palette(3, "غروب", "Sunset", Color(0xFFE8681F), Color(0xFFFF8A4C), Color(0xFFD7F25A), Color(0xFF111111), Color(0xFFF4F4EF), Color(0xFFE9EBDD), Color(0xFF111210), Color(0xFF1B1D16)),
+    Palette(4, "وردي", "Rose", Color(0xFFD82B5F), Color(0xFFFF6B98), Color(0xFFFFD3E0), Color(0xFF2A0F1A), Color(0xFFFFF4F7), Color(0xFFF9DFE7), Color(0xFF1C0D13), Color(0xFF2A1520))
 )
-private val Dark = darkColorScheme(
-    primary = Color(0xFFFF8A4C), onPrimary = Color.Black, secondary = Lime,
-    background = Color(0xFF111210), onBackground = Color(0xFFF2F3EA),
-    surface = Color(0xFF1C1D19), onSurface = Color(0xFFF2F3EA),
-    surfaceVariant = Color(0xFF1B1D16), onSurfaceVariant = Color(0xFF9A9C8E), error = Color(0xFFFF6B6B)
-)
+
+private val pal: Palette get() = Palettes.getOrElse(AppSettings.palette) { Palettes[0] }
+val SkyBlue: Color get() = if (AppSettings.darkNow) pal.primaryDark else pal.primary   // اللون الأساسي
+val Lime: Color get() = pal.accent                                                       // لون التمييز الفاتح
+val SkyBlueDark: Color get() = pal.ink                                                   // الحبر الداكن
+val SkyBlueLight: Color get() = if (AppSettings.darkNow) pal.tintDark else pal.tintLight
+val BtnBg: Color get() = if (AppSettings.darkNow) pal.accent else pal.ink
+val BtnFg: Color get() = if (AppSettings.darkNow) pal.ink else pal.accent
+val NavBg: Color get() = if (AppSettings.darkNow) pal.tintDark else pal.ink
 
 @Composable
 fun MyLifeTheme(content: @Composable () -> Unit) {
     val dark = when (AppSettings.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    SideEffect { if (AppSettings.darkNow != dark) AppSettings.darkNow = dark }
+    val p = Palettes.getOrElse(AppSettings.palette) { Palettes[0] }
+    val scheme = if (dark) darkColorScheme(
+        primary = p.primaryDark, onPrimary = Color.Black, secondary = p.accent,
+        background = p.bgDark, onBackground = Color(0xFFF2F4F5), surface = p.tintDark, onSurface = Color(0xFFF2F4F5),
+        surfaceVariant = p.tintDark, onSurfaceVariant = Color(0xFF9AA6AD), error = Color(0xFFFF6B6B)
+    ) else lightColorScheme(
+        primary = p.primary, onPrimary = Color.White, secondary = p.ink,
+        background = p.bgLight, onBackground = p.ink, surface = Color.White, onSurface = p.ink,
+        surfaceVariant = p.tintLight, onSurfaceVariant = Color(0xFF6B7780), error = Color(0xFFE5484D)
+    )
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 fun Modifier.screenBackground(): Modifier = composed {
@@ -82,14 +100,17 @@ fun GlassCard(
     val anim = remember { Animatable(0f) }
     var delayMs by remember { mutableStateOf(-1) }
     LaunchedEffect(delayMs) { if (delayMs >= 0) { delay(delayMs.toLong()); anim.animateTo(1f, tween(550, easing = FastOutSlowInEasing)) } }
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val ps by animateFloatAsState(if (pressed) .97f else 1f, label = "press")
     val m = modifier
         .onGloballyPositioned { if (delayMs < 0) delayMs = (it.positionInRoot().y / 5f).toInt().coerceIn(0, 450) }
-        .graphicsLayer { alpha = anim.value; translationY = (1f - anim.value) * 48f; val s = .95f + .05f * anim.value; scaleX = s; scaleY = s }
+        .graphicsLayer { alpha = anim.value; translationY = (1f - anim.value) * 48f; val sc = (.95f + .05f * anim.value) * ps; scaleX = sc; scaleY = sc }
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val shape = RoundedCornerShape(24.dp)
     val colors = CardDefaults.cardColors(containerColor = container)
     val border = BorderStroke(1.dp, Color.White.copy(alpha = if (dark) .12f else .75f))
-    if (onClick != null) Card(onClick, m, shape = shape, colors = colors, border = border) { Column(Modifier.padding(16.dp), content = content) }
+    if (onClick != null) Card(onClick, m, shape = shape, colors = colors, border = border, interactionSource = src) { Column(Modifier.padding(16.dp), content = content) }
     else Card(m, shape = shape, colors = colors, border = border) { Column(Modifier.padding(16.dp), content = content) }
 }
 
@@ -107,7 +128,9 @@ fun Pill(text: String, color: Color) {
 
 @Composable
 fun Ring(progress: Float, label: String, value: String, color: Color, size: Dp = 80.dp) {
-    val a by animateFloatAsState(progress.coerceIn(0f, 1f), tween(1000), label = "ring")
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(progress) { anim.animateTo(progress.coerceIn(0f, 1f), tween(1100, easing = FastOutSlowInEasing)) }
+    val a = anim.value
     val track = color.copy(alpha = .18f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {

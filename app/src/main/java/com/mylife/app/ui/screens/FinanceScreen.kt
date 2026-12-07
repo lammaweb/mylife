@@ -49,7 +49,7 @@ fun FinanceScreen() {
                 Button({
                     val a = amount.toDoubleOrNull()
                     if (a != null && a > 0) { scope.launch { db.transactions().upsert(FinanceTransaction(amount = a, type = if (income) "INCOME" else "EXPENSE", category = cat.ifBlank { t("عام", "General") })) }; amount = ""; cat = "" }
-                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("تسجيل", "Add")) }
+                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("تسجيل", "Add")) }
             }
         }
         items(tx, key = { it.id }) { x ->

@@ -37,7 +37,7 @@ fun TasksScreen() {
                     Column(Modifier.weight(1f)) {
                         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(t("مهمة جديدة", "New task")) }, singleLine = true)
                         Button({ if (text.isNotBlank()) { scope.launch { db.tasks().upsert(TaskItem(title = text.trim())) }; text = "" } },
-                            Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("إضافة", "Add")) }
+                            Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("إضافة", "Add")) }
                     }
                 }
             }

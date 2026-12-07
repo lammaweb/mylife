@@ -110,7 +110,7 @@ fun HeartScreen() {
                     if (s == null || d == null || s !in 60..299 || d !in 30..199 || s <= d) err = t("أدخل قراءة صحيحة", "Enter valid values")
                     else { err = null; scope.launch { db.health().upsert(HealthRecord(type = "BP", value = s.toDouble(), value2 = d.toDouble())) }
                         show(t("الضغط", "BP"), HealthEvaluator.bloodPressure(s, d)); sys = ""; dia = "" }
-                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
+                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
                 Text(t("الطبيعي ١٢٠/٨٠ · فوق ١٣٠/٨٠ مرتفع · تحت ٩٠/٦٠ منخفض", "Normal 120/80 · above 130/80 high · below 90/60 low"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -134,7 +134,7 @@ fun HeartScreen() {
                     if (v == null || v !in 20..699) err = t("أدخل قراءة صحيحة", "Enter a valid value")
                     else { err = null; scope.launch { db.health().upsert(HealthRecord(type = "SUGAR", value = v.toDouble(), tag = if (fasting) "f" else "p")) }
                         show(t("السكر", "Sugar"), HealthEvaluator.bloodSugar(v, fasting)); sg = "" }
-                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
+                }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
                 Text(t("الطبيعي ٩٠–١٣٠ (صايم) · حتى ١٨٠ بعد الأكل · تحت ٧٠ هبوط", "Normal 90–130 fasting · up to 180 after meal · below 70 low"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -182,7 +182,7 @@ private fun Breathing() {
             Box(Modifier.size(90.dp).scale(if (on) sc else 0.7f).clip(CircleShape).background(SkyBlue.copy(alpha = .85f)))
             Text(if (!on) t("اضغط للبدء", "Tap to start") else if (inhale) t("شهيق", "Inhale") else t("زفير", "Exhale"), color = Color.White, fontWeight = FontWeight.Bold)
         }
-        Button({ on = !on }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) {
+        Button({ on = !on }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) {
             Text(if (on) t("إيقاف", "Stop") else t("ابدأ", "Start"))
         }
     }

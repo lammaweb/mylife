@@ -21,6 +21,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.core.content.ContextCompat
+import com.mylife.app.AppSettings
+import com.mylife.app.notify.WorkAlerts
 import com.mylife.app.MyLifeApp
 import com.mylife.app.data.WorkSession
 import com.mylife.app.report.ReportPdf
@@ -42,20 +52,29 @@ fun WorkScreen() {
     var off by remember { mutableStateOf(0) }
     val ym = YearMonth.now().plusMonths(off.toLong())
     val cur = off == 0
-    val sessions by db.work().observeRange(monthStartMs(ym), monthEndMs(ym)).collectAsState(emptyList())
+    val sessions by db.work().observeRange(monthStartMs(ym) - 86_400_000L, monthEndMs(ym)).collectAsState(emptyList())
     val open by db.work().observeOpen().collectAsState(null)
     val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(30_000) } }
-    val rows = WorkLogic.days(sessions, now)
+    val allRows = WorkLogic.days(sessions, now)
+    val rows = allRows.filter { YearMonth.from(it.date) == ym }
+    val cells = maxOf(9, AppSettings.shiftHours + 1)
     val tot = rows.sumOf { it.minutes }
     val exp = WorkLogic.expectedDays(ym, if (cur) LocalDate.now().dayOfMonth else ym.lengthOfMonth()) * WorkLogic.TARGET
     val ev = WorkLogic.evaluate(rows.filter { !it.open })
-    val today = rows.firstOrNull { it.date == LocalDate.now() }
+    val activeDate = open?.let { dateOf(it.startAt) } ?: LocalDate.now()
+    val today = allRows.firstOrNull { it.date == activeDate }
     val ot = rows.sumOf { maxOf(0, it.minutes - WorkLogic.TARGET) }
     var manual by remember { mutableStateOf(false) }
-    val staleOpen = open != null && dateOf(open!!.startAt) != LocalDate.now()
+    val staleOpen = open != null && (now - open!!.startAt) > 20 * 3_600_000L
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(open?.startAt) { open?.let { if (it.endAt == null) WorkAlerts.schedule(ctx, it.startAt) } }
+    var shownTot by remember { mutableStateOf(0) }
+    LaunchedEffect(tot) { shownTot = tot }
+    val animTot by animateIntAsState(shownTot, tween(900), label = "tot")
 
     LazyColumn(Modifier.fillMaxSize().screenBackground(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(t("ساعات العمل", "Work hours"), fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+        if (cur && today?.open == true) item { HealthAlertBanner(today.minutes) }
         item {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -68,28 +87,34 @@ fun WorkScreen() {
         if (cur) item {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Ring((today?.minutes ?: 0) / WorkLogic.TARGET.toFloat(), t("من ٨ ساعات", "of 8h"), fmtDur(today?.minutes ?: 0), SkyBlue, 110.dp)
+                    Ring((today?.minutes ?: 0) / WorkLogic.TARGET.toFloat(), t("من ${n(AppSettings.shiftHours)} ساعات", "of ${AppSettings.shiftHours}h"), fmtDur(today?.minutes ?: 0), SkyBlue, 110.dp)
                     Column(Modifier.weight(1f)) {
                         KV(t("الحضور", "In"), today?.let { fmtClock(it.firstIn) } ?: "—")
-                        KV(t("الانصراف", "Out"), today?.lastOut?.takeIf { !today.open }?.let { fmtClock(it) } ?: "—")
+                        KV(t("الانصراف", "Out"), today?.lastOut?.takeIf { !today.open }?.let { fmtClock(it) + if (today.outNextDay) " +${n(1)}" else "" } ?: "—")
                         KV(t("التأخير", "Late"), today?.takeIf { it.late }?.let { fmtDur(it.firstIn - WorkLogic.START) } ?: t("لا يوجد", "None"))
                         KV(t("الإضافي", "Overtime"), today?.takeIf { it.minutes > WorkLogic.TARGET }?.let { fmtDur(it.minutes - WorkLogic.TARGET) } ?: "—")
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 if (staleOpen) {
-                    Text(t("عندك حضور من يوم سابق بدون انصراف.", "You have an unclosed check-in from a previous day."), color = MaterialTheme.colorScheme.error)
-                    TextButton({ scope.launch { db.work().delete(open!!) } }) { Text(t("حذف الحضور القديم", "Delete old check-in")) }
+                    Text(t("عندك حضور مفتوح من أكتر من ٢٠ ساعة بدون انصراف.", "You have a check-in open for more than 20 hours."), color = MaterialTheme.colorScheme.error)
+                    TextButton({ scope.launch { db.work().delete(open!!); WorkAlerts.cancel(ctx) } }) { Text(t("حذف الحضور القديم", "Delete old check-in")) }
                 } else Button(
                     onClick = {
                         scope.launch {
                             val o = open
-                            if (o != null) db.work().upsert(o.copy(endAt = System.currentTimeMillis()))
-                            else { val ms = System.currentTimeMillis(); db.work().upsert(WorkSession(startAt = ms, lateMinutes = maxOf(0, minOfDay(ms) - WorkLogic.START))) }
+                            if (o != null) { db.work().upsert(o.copy(endAt = System.currentTimeMillis())); WorkAlerts.cancel(ctx) }
+                            else {
+                                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                                    notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                val ms = System.currentTimeMillis()
+                                db.work().upsert(WorkSession(startAt = ms, lateMinutes = maxOf(0, minOfDay(ms) - WorkLogic.START)))
+                                WorkAlerts.schedule(ctx, ms)
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)
+                    colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)
                 ) { Text(if (open != null) t("تسجيل انصراف الآن", "Check out") else t("تسجيل حضور الآن", "Check in")) }
             }
         }
@@ -98,14 +123,14 @@ fun WorkScreen() {
                 Text(t("وقت العمل - آخر ٧ أيام", "Time at work - last 7 days"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 if (rows.isEmpty()) Text("—") else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rows.takeLast(7).forEach { r -> PillBar(r, Modifier.weight(1f)) }
+                    rows.takeLast(7).forEach { r -> PillBar(r, cells, Modifier.weight(1f)) }
                 }
             }
         }
         item {
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(t("تجميع الشهر", "Month total"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(fmtDur(tot), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SkyBlue)
+                Text(fmtDur(animTot), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SkyBlue)
                 Text(t("من ", "of ") + fmtDur(exp) + t(" متوقع", " expected"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(progress = { if (exp == 0) 0f else (tot / exp.toFloat()).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = SkyBlue)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,7 +149,7 @@ fun WorkScreen() {
                 Text(t("جدول الشهر", "Monthly table"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 TableRow(listOf(t("اليوم", "Day"), t("حضور", "In"), t("انصراف", "Out"), t("المدة", "Hours"), ""), header = true)
                 rows.forEach { r ->
-                    TableRow(listOf(n(r.date.dayOfMonth), fmtClock(r.firstIn), if (r.open) "…" else r.lastOut?.let { fmtClock(it) } ?: "—", fmtDur(r.minutes),
+                    TableRow(listOf(n(r.date.dayOfMonth), fmtClock(r.firstIn), if (r.open) "…" else r.lastOut?.let { fmtClock(it) + if (r.outNextDay) " +${n(1)}" else "" } ?: "—", fmtDur(r.minutes),
                         if (r.late) t("تأخير", "Late") else if (r.minutes > WorkLogic.TARGET) t("إضافي", "OT") else ""))
                 }
                 if (rows.isEmpty()) Text("—")
@@ -135,7 +160,7 @@ fun WorkScreen() {
                     OutlinedButton({
                         val f = ReportPdf.write(ctx, t("تقرير ساعات العمل - ", "Work report - ") + monthLabel(ym),
                             listOf(t("اليوم", "Day"), t("حضور", "In"), t("انصراف", "Out"), t("المدة", "Hours")),
-                            rows.map { listOf(n(it.date.dayOfMonth), fmtClock(it.firstIn), it.lastOut?.takeIf { _ -> !it.open }?.let { o -> fmtClock(o) } ?: "—", fmtDur(it.minutes)) } +
+                            rows.map { listOf(n(it.date.dayOfMonth), fmtClock(it.firstIn), it.lastOut?.takeIf { _ -> !it.open }?.let { o -> fmtClock(o) + if (it.outNextDay) " +1" else "" } ?: "—", fmtDur(it.minutes)) } +
                                 listOf(listOf(t("الإجمالي", "Total"), "", "", fmtDur(tot))))
                         ReportPdf.share(ctx, f)
                     }, Modifier.weight(1f)) { Text(t("تقرير PDF", "PDF report")) }
@@ -184,19 +209,19 @@ fun WorkScreen() {
         }
     }
 }
-@Composable private fun PillBar(r: DayRow, m: Modifier) {
-    val h = (r.minutes / 60f).toInt().coerceIn(0, 9)
+@Composable private fun PillBar(r: DayRow, cells: Int, m: Modifier) {
+    val h = (r.minutes / 60f).toInt().coerceIn(0, cells)
     Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(SkyBlueDark).padding(horizontal = 4.dp, vertical = 2.dp)) {
-            Text(n("%.1f".format(r.minutes / 60f)), color = Lime, fontSize = 10.sp)
+        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(BtnBg).padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Text(n("%.1f".format(r.minutes / 60f)), color = BtnFg, fontSize = 10.sp)
         }
-        for (k in 9 downTo 1) Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))
+        for (k in cells downTo 1) Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))
             .background(if (k <= h) Lime else MaterialTheme.colorScheme.surfaceVariant))
         Text(n(r.date.dayOfMonth), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 @Composable private fun ManualDialog(ym: YearMonth, onDismiss: () -> Unit, onSave: (Int, Int, Int) -> Unit) {
-    var day by remember { mutableStateOf("") }; var a by remember { mutableStateOf("09:00") }; var b by remember { mutableStateOf("17:00") }
+    var day by remember { mutableStateOf("") }; var a by remember { mutableStateOf(hhmm(AppSettings.shiftStart)) }; var b by remember { mutableStateOf(hhmm(AppSettings.shiftStart + AppSettings.shiftHours * 60)) }
     var err by remember { mutableStateOf(false) }
     fun hm(s: String): Int? { val p = s.split(":"); if (p.size != 2) return null; val h = p[0].toIntOrNull() ?: return null; val m = p[1].toIntOrNull() ?: return null
         return if (h in 0..23 && m in 0..59) h * 60 + m else null }
@@ -206,12 +231,15 @@ fun WorkScreen() {
                 OutlinedTextField(day, { day = it }, label = { Text(t("رقم اليوم (١–${ym.lengthOfMonth()})", "Day (1–${ym.lengthOfMonth()})")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(a, { a = it }, label = { Text(t("حضور (HH:mm)", "In (HH:mm)")) }, singleLine = true)
                 OutlinedTextField(b, { b = it }, label = { Text(t("انصراف (HH:mm)", "Out (HH:mm)")) }, singleLine = true)
-                if (err) Text(t("راجع البيانات (الانصراف بعد الحضور)", "Check values (out after in)"), color = MaterialTheme.colorScheme.error)
+                if (err) Text(t("راجع البيانات (الحضور والانصراف لازم يختلفوا)", "Check values (in and out must differ)"), color = MaterialTheme.colorScheme.error)
+                Text(t("لو الانصراف بعد منتصف الليل اكتبه عادي (مثلاً 03:00) وهيتحسب لليوم التالي.", "If you check out after midnight just type it (e.g. 03:00); it counts for the next day."), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton({
             val d = day.toIntOrNull(); val x = hm(a); val y = hm(b)
-            if (d == null || d !in 1..ym.lengthOfMonth() || x == null || y == null || y <= x) err = true else onSave(d, x, y)
+            if (d == null || d !in 1..ym.lengthOfMonth() || x == null || y == null || y == x) err = true else onSave(d, x, if (y < x) y + 1440 else y)
         }) { Text(t("حفظ", "Save")) } },
         dismissButton = { TextButton(onDismiss) { Text(t("إلغاء", "Cancel")) } })
 }
+
+private fun hhmm(m: Int): String = "%02d:%02d".format((m / 60) % 24, m % 60)

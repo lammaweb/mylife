@@ -54,14 +54,16 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
     val tasks by db.tasks().observeAll().collectAsState(emptyList())
     val notes by db.notes().observeAll().collectAsState(emptyList())
     val ym = YearMonth.now()
-    val sessions by db.work().observeRange(monthStartMs(ym), monthEndMs(ym)).collectAsState(emptyList())
+    val sessions by db.work().observeRange(monthStartMs(ym) - 86_400_000L, monthEndMs(ym)).collectAsState(emptyList())
+    val open by db.work().observeOpen().collectAsState(null)
     val bpms by db.health().observeByType("BPM").collectAsState(emptyList())
     val bps by db.health().observeByType("BP").collectAsState(emptyList())
     val sugars by db.health().observeByType("SUGAR").collectAsState(emptyList())
     val dayStart = remember(now.toLocalDate()) { dayStartMs(now.toLocalDate()) }
     val steps by db.health().sumSince("STEPS", dayStart).collectAsState(0.0)
     val water by db.health().sumSince("WATER", dayStart).collectAsState(0.0)
-    val today = WorkLogic.days(sessions, System.currentTimeMillis()).firstOrNull { it.date == now.toLocalDate() }
+    val activeDate = open?.let { dateOf(it.startAt) } ?: now.toLocalDate()
+    val today = WorkLogic.days(sessions, System.currentTimeMillis()).firstOrNull { it.date == activeDate }
 
     val h = now.hour
     val greet = if (h < 12) t("صباح الخير", "Good morning") else t("مساء الخير", "Good evening")
@@ -76,12 +78,12 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
                 ) {
                 WaveHero(Modifier.matchParentSize())
                 IconButton({ onOpen(Screen.Settings) }, Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                    Icon(Icons.Filled.Settings, t("الإعدادات", "Settings"), tint = Color.Black)
+                    Icon(Icons.Filled.Settings, t("الإعدادات", "Settings"), tint = Color.White)
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                    Text("$greet${if (AppSettings.lang == "en") ", " else " يا "}$name", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                    Text(date, color = Color.Black)
-                    if (session.clock) Text(time, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("$greet${if (AppSettings.lang == "en") ", " else " يا "}$name", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(date, color = Color.White)
+                    if (session.clock) Text(time, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -94,6 +96,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
                 }
             }
         }
+        if (today?.open == true) item { HealthAlertBanner(today.minutes) }
         item {
             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(Screen.Work) }, container = SkyBlue) {
                 Text(t("ساعات العمل اليوم", "Work today"), color = Color.White, fontSize = 13.sp)
@@ -176,8 +179,8 @@ private fun WaveHero(modifier: Modifier) {
     val inf = rememberInfiniteTransition(label = "wave")
     val ph by inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "ph")
     Canvas(modifier) {
-        drawRect(Brush.linearGradient(listOf(Lime, SkyBlue)))
-        drawCircle(Color(0xFFFFF3B0), radius = 26.dp.toPx(), center = Offset(size.width * .18f, size.height * .3f + sin(ph) * 8f))
+        drawRect(Brush.linearGradient(listOf(SkyBlue, SkyBlueDark)))
+        drawCircle(Lime, radius = 26.dp.toPx(), center = Offset(size.width * .18f, size.height * .3f + sin(ph) * 8f))
         fun wave(base: Float, amp: Float, phase: Float, alpha: Float) {
             val p = Path()
             val y0 = size.height * base
