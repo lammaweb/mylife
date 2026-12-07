@@ -45,6 +45,15 @@ git tag v0.2.0 && git push origin v0.2.0
 (المستخدم لازم يسمح بـ "تثبيت تطبيقات غير معروفة" عند أول تثبيت من خارج Google Play.)
 لإجبار المستخدمين على التحديث: لوحة المسؤول ← التحديثات ← الحد الأدنى للإصدار.
 
+## دخول لوحة المسؤول (أسهل طريقة: GitHub Pages)
+1. املأ `admin/firebase-config.js` (إعدادات تطبيق **Web** من Firebase) وارفعه. هذه القيم عامة وليست أسراراً، والحماية بقواعد Firestore.
+2. GitHub ← Settings ← Pages ← Source: **GitHub Actions**. الـ workflow `admin-pages.yml` ينشر مجلد `admin/` تلقائياً.
+3. الرابط يكون `https://USERNAME.github.io/REPO/`.
+4. Firebase ← Authentication ← Settings ← Authorized domains ← Add domain: `USERNAME.github.io`.
+5. افتح التطبيق وسجّل دخول، ثم Settings ← انسخ **UID**. من Firestore ← `users` ← المستند ← غيّر `role` إلى `admin`.
+6. ادخل رابط لوحة المسؤول بنفس البريد وكلمة المرور.
+(اختياري) ضع الرابط في `ADMIN_URL` داخل `app/build.gradle.kts` فيظهر زر "فتح لوحة المسؤول" للمسؤول فقط داخل الإعدادات.
+
 ## الخصوصية
 - المسؤول يشوف الاسم والبريد والسن وحالة الحساب فقط، ويتحكم في التفعيل والساعة والتقويم والدعم.
 - بيانات الصحة والملاحظات تحت `users/{uid}/...` ولو اتزامنت تبقى للمستخدم وحده (القواعد تمنع المسؤول).

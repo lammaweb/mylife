@@ -33,6 +33,7 @@ fun AppGate(activity: FragmentActivity) {
     if (!unlocked) { LockScreen(activity) { unlocked = true }; return }
     val id = uid
     if (id == null) { AuthScreen(repo); return }
+    LaunchedEffect(id) { runCatching { repo.ensureProfile() } }
     val session by remember(id) { SessionRepository.observe(id) }.collectAsState(initial = Session())
     if (!session.active) {
         Column(Modifier.fillMaxSize().screenBackground().padding(24.dp),

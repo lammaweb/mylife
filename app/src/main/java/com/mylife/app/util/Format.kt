@@ -11,7 +11,7 @@ import java.util.Locale
 
 fun n(x: Any): String {
     val s = x.toString()
-    return if (AppSettings.lang == "en") s else s.map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
+    return if (AppSettings.lang == "en" || !AppSettings.arabicDigits) s else s.map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
 }
 fun locale(): Locale = if (AppSettings.lang == "en") Locale.ENGLISH else Locale.forLanguageTag("ar-EG")
 fun minOfDay(ms: Long): Int { val z = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()); return z.hour * 60 + z.minute }

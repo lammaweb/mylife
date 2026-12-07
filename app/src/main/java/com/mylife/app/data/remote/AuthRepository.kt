@@ -47,6 +47,18 @@ class AuthRepository {
         ).await()
     }
 
+    /** لو حساب Auth موجود بدون مستند بيانات (فشل الحفظ وقت التسجيل) نكوّن مستنداً افتراضياً. */
+    suspend fun ensureProfile() {
+        val u = auth.currentUser ?: return
+        val ref = db.collection("users").document(u.uid)
+        if (ref.get().await().exists()) return
+        ref.set(mapOf(
+            "name" to (u.displayName ?: u.email?.substringBefore('@') ?: ""), "email" to (u.email ?: ""),
+            "role" to "user", "active" to true, "features" to mapOf("clock" to true, "calendar" to true),
+            "createdAt" to FieldValue.serverTimestamp()
+        )).await()
+    }
+
     suspend fun resetPassword(email: String) { auth.sendPasswordResetEmail(email.trim()).await() }
     fun logout() = auth.signOut()
 }

@@ -1,5 +1,7 @@
 package com.mylife.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,6 +82,12 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(session.name.ifBlank { "—" }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(FirebaseAuth.getInstance().currentUser?.email ?: "", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text("UID: " + (FirebaseAuth.getInstance().currentUser?.uid ?: ""), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (session.role == "admin" && BuildConfig.ADMIN_URL.isNotBlank())
+                    Button({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.ADMIN_URL))) }, Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SkyBlueDark, contentColor = Lime)) { Text(t("فتح لوحة المسؤول", "Open admin panel")) }
             }
         }
         item {
@@ -88,6 +96,10 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(AppSettings.lang == "ar", { AppSettings.setLang(ctx, "ar") }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("العربية") }
                     SegmentedButton(AppSettings.lang == "en", { AppSettings.setLang(ctx, "en") }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("English") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("أرقام عربية (١٢٣)", "Arabic-Indic digits"), Modifier.weight(1f))
+                    Switch(AppSettings.arabicDigits, { AppSettings.setDigits(ctx, it) })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(t("المظهر", "Appearance"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

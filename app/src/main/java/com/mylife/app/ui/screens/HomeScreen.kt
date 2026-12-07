@@ -1,6 +1,12 @@
 package com.mylife.app.ui.screens
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -67,7 +73,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().screenBackground(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Lime, SkyBlue)))) {
+                ) {
+                WaveHero(Modifier.matchParentSize())
                 IconButton({ onOpen(Screen.Settings) }, Modifier.align(Alignment.TopStart).padding(8.dp)) {
                     Icon(Icons.Filled.Settings, t("الإعدادات", "Settings"), tint = Color.Black)
                 }
@@ -161,5 +168,26 @@ fun CalendarCard(db: AppDatabase) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WaveHero(modifier: Modifier) {
+    val inf = rememberInfiniteTransition(label = "wave")
+    val ph by inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "ph")
+    Canvas(modifier) {
+        drawRect(Brush.linearGradient(listOf(Lime, SkyBlue)))
+        drawCircle(Color(0xFFFFF3B0), radius = 26.dp.toPx(), center = Offset(size.width * .18f, size.height * .3f + sin(ph) * 8f))
+        fun wave(base: Float, amp: Float, phase: Float, alpha: Float) {
+            val p = Path()
+            val y0 = size.height * base
+            p.moveTo(0f, y0)
+            var x = 0f
+            while (x <= size.width) { p.lineTo(x, y0 + sin(x / size.width * 2f * PI.toFloat() * 1.5f + phase) * size.height * amp); x += 8f }
+            p.lineTo(size.width, size.height); p.lineTo(0f, size.height); p.close()
+            drawPath(p, Color.White.copy(alpha = alpha))
+        }
+        wave(.62f, .06f, ph, .30f)
+        wave(.76f, .05f, -ph * 1.3f, .22f)
     }
 }

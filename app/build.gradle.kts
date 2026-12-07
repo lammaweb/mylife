@@ -14,8 +14,10 @@ android {
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = (project.findProperty("appVersion") as String?) ?: "0.1.0"
-        // غيّر mahmoud/mylife إلى مستودعك على GitHub (لازم يكون Public ليفحص التطبيق التحديثات)
+        // غيّر OWNER/REPO إلى مستودعك على GitHub (لازم يكون Public ليفحص التطبيق التحديثات)
         buildConfigField("String", "GITHUB_REPO", "\"OWNER/REPO\"")
+        // رابط لوحة المسؤول (مثل https://USER.github.io/REPO/). يظهر زر فتحها للمسؤول فقط داخل الإعدادات.
+        buildConfigField("String", "ADMIN_URL", "\"\"")
     }
     signingConfigs {
         create("release") {

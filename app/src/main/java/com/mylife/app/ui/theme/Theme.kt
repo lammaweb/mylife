@@ -1,5 +1,7 @@
 package com.mylife.app.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -14,6 +16,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,23 +63,34 @@ fun MyLifeTheme(content: @Composable () -> Unit) {
 
 fun Modifier.screenBackground(): Modifier = composed {
     val c = MaterialTheme.colorScheme
-    background(Brush.verticalGradient(listOf(c.background, c.surfaceVariant, c.background)))
+    val dark = c.background.luminance() < .5f
+    background(Brush.verticalGradient(listOf(c.background, c.surfaceVariant, c.background))).drawBehind {
+        val a = Offset(size.width * .95f, size.height * .08f); val ra = size.width * .75f
+        drawCircle(Brush.radialGradient(listOf(Lime.copy(alpha = if (dark) .16f else .55f), Color.Transparent), center = a, radius = ra), radius = ra, center = a)
+        val b = Offset(size.width * .05f, size.height * .7f); val rb = size.width * .8f
+        drawCircle(Brush.radialGradient(listOf(SkyBlue.copy(alpha = if (dark) .16f else .28f), Color.Transparent), center = b, radius = rb), radius = rb, center = b)
+    }
 }
 
+/** كارت شبه زجاجي (شفاف فوق خلفية ملونة) مع حركة ظهور تلقائية متدرجة حسب مكانه على الشاشة. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
-    container: Color = MaterialTheme.colorScheme.surface, content: @Composable ColumnScope.() -> Unit
+    container: Color = MaterialTheme.colorScheme.surface.copy(alpha = .74f), content: @Composable ColumnScope.() -> Unit
 ) {
+    val anim = remember { Animatable(0f) }
+    var delayMs by remember { mutableStateOf(-1) }
+    LaunchedEffect(delayMs) { if (delayMs >= 0) { delay(delayMs.toLong()); anim.animateTo(1f, tween(550, easing = FastOutSlowInEasing)) } }
+    val m = modifier
+        .onGloballyPositioned { if (delayMs < 0) delayMs = (it.positionInRoot().y / 5f).toInt().coerceIn(0, 450) }
+        .graphicsLayer { alpha = anim.value; translationY = (1f - anim.value) * 48f; val s = .95f + .05f * anim.value; scaleX = s; scaleY = s }
+    val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val shape = RoundedCornerShape(24.dp)
     val colors = CardDefaults.cardColors(containerColor = container)
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-    if (onClick != null) Card(onClick, modifier, shape = shape, colors = colors, border = border) {
-        Column(Modifier.padding(16.dp), content = content)
-    } else Card(modifier, shape = shape, colors = colors, border = border) {
-        Column(Modifier.padding(16.dp), content = content)
-    }
+    val border = BorderStroke(1.dp, Color.White.copy(alpha = if (dark) .12f else .75f))
+    if (onClick != null) Card(onClick, m, shape = shape, colors = colors, border = border) { Column(Modifier.padding(16.dp), content = content) }
+    else Card(m, shape = shape, colors = colors, border = border) { Column(Modifier.padding(16.dp), content = content) }
 }
 
 fun levelColor(l: Level): Color = when (l) {
