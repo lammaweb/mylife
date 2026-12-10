@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.compose.*
 import com.mylife.app.emergency.EmergencyScreen
 import com.mylife.app.t
+import com.mylife.app.ui.LocalSession
 import com.mylife.app.ui.screens.*
 import com.mylife.app.ui.theme.*
 import androidx.compose.animation.core.tween
@@ -30,6 +31,7 @@ enum class Screen(val route: String, val ar: String, val en: String, val icon: I
 @Composable
 fun MyLifeRoot() {
     val nav = rememberNavController()
+    val session = LocalSession.current
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
     fun go(s: Screen) = nav.navigate(s.route) {
         if (s.bottom) popUpTo(Screen.Home.route)
@@ -40,7 +42,7 @@ fun MyLifeRoot() {
         bottomBar = {
             if (Screen.entries.firstOrNull { it.route == current }?.bottom == true) {
                 NavigationBar(containerColor = NavBg) {
-                    Screen.entries.filter { it.bottom }.forEach { s ->
+                    Screen.entries.filter { it.bottom && (it == Screen.Home || session.on(it.route)) }.forEach { s ->
                         NavigationBarItem(
                             selected = current == s.route, onClick = { go(s) },
                             icon = { Icon(s.icon, t(s.ar, s.en)) }, label = { Text(t(s.ar, s.en)) },

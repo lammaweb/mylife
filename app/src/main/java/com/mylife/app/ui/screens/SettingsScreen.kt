@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.graphics.Color
+import com.google.firebase.firestore.FirebaseFirestore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,6 +110,10 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                     Text(t("أرقام عربية (١٢٣)", "Arabic-Indic digits"), Modifier.weight(1f))
                     Switch(AppSettings.arabicDigits, { AppSettings.setDigits(ctx, it) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("أصوات الإضافة والحذف", "Add/delete sounds"), Modifier.weight(1f))
+                    Switch(AppSettings.soundOn, { AppSettings.setSound(ctx, it) })
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(t("المظهر", "Appearance"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -155,6 +161,7 @@ fun SettingsScreen(onBack: () -> Unit, onEmergency: () -> Unit) {
                 OutlinedButton({ ticket = ""; dialog = "ticket" }, Modifier.fillMaxWidth()) { Text(t("تواصل مع الدعم", "Contact support")) }
             }
         }
+        item { MyTickets() }
         item { Button({ repo.logout() }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(t("تسجيل الخروج", "Log out")) } }
         item { Copyright() }
     }
@@ -254,5 +261,34 @@ private fun ShiftCard() {
                 Toast.makeText(ctx, t("تم الحفظ", "Saved"), Toast.LENGTH_SHORT).show()
             }
         }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("حفظ الوردية والتنبيهات", "Save")) }
+    }
+}
+
+@Composable
+private fun MyTickets() {
+    val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+    var list by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    DisposableEffect(uid) {
+        val reg = FirebaseFirestore.getInstance().collection("tickets").whereEqualTo("uid", uid).addSnapshotListener { s, _ ->
+            list = s?.documents?.map { it.data ?: emptyMap() }
+                ?.sortedByDescending { (it["createdAt"] as? com.google.firebase.Timestamp)?.seconds ?: 0L } ?: emptyList()
+        }
+        onDispose { reg.remove() }
+    }
+    if (list.isEmpty()) return
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(t("مشاكلي والردود", "My tickets"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        list.take(5).forEach { tk ->
+            val resolved = tk["status"] == "resolved"
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tk["message"]?.toString() ?: "", Modifier.weight(1f))
+                    Pill(if (resolved) t("تم الحل", "Resolved") else t("مفتوحة", "Open"), if (resolved) Color(0xFF3F9B2F) else Color(0xFFE0A020))
+                }
+                (tk["reply"] as? String)?.takeIf { it.isNotBlank() }?.let {
+                    Text(t("رد المسؤول: ", "Reply: ") + it, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
     }
 }

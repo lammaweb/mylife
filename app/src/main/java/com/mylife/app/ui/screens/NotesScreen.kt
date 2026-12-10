@@ -23,6 +23,7 @@ import com.mylife.app.AppSettings
 import com.mylife.app.MyLifeApp
 import com.mylife.app.data.Note
 import com.mylife.app.t
+import com.mylife.app.util.Sfx
 import com.mylife.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -65,7 +66,7 @@ fun NotesScreen() {
                         IconButton({ scope.launch { db.notes().upsert(n.copy(pinned = !n.pinned, updatedAt = System.currentTimeMillis())) } }) {
                             Icon(if (n.pinned) Icons.Filled.Star else Icons.Filled.StarBorder, "pin", tint = SkyBlue)
                         }
-                        IconButton({ scope.launch { db.notes().delete(n) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
+                        IconButton({ Sfx.delete(); scope.launch { db.notes().delete(n) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -91,6 +92,7 @@ fun NotesScreen() {
             confirmButton = {
                 TextButton({
                     if (title.isNotBlank() || body.isNotBlank()) scope.launch {
+                        Sfx.add()
                         db.notes().upsert(n0.copy(title = title.ifBlank { body.take(20) }, content = body, updatedAt = System.currentTimeMillis()))
                     }
                     editing = null

@@ -9,17 +9,15 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      // التسجيل: لازم role=user و active=true (المستخدم لا يقدر يرقّي نفسه)
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'user' && request.resource.data.active == true;
-      // المستخدم يعدّل بياناته فقط، ولا يلمس role / active / features
+      // المستخدم يعدّل بياناته فقط (بما فيها lastSeen/appVersion)، ولا يلمس role / active / features
       allow update: if signedIn() && (
         (request.auth.uid == uid &&
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'active', 'features']))
         || isAdmin());
       allow delete: if isAdmin();
-
-      // بيانات الصحة والملاحظات (لو اتزامنت مستقبلاً): خاصة بالمستخدم فقط، والمسؤول لا يقرؤها
+      // بيانات الصحة والملاحظات (لو اتزامنت مستقبلاً): للمستخدم فقط، والمسؤول لا يقرؤها
       match /{sub=**} { allow read, write: if signedIn() && request.auth.uid == uid; }
     }
 
@@ -27,7 +25,18 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'open';
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow update: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // إعلانات المسؤول لكل المستخدمين
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // سجل نشاط المسؤولين (إضافة فقط، لا تعديل ولا حذف)
+    match /audit/{id} {
+      allow read, create: if isAdmin();
     }
 
     match /config/{doc} {

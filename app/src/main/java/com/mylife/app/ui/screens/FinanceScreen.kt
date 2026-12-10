@@ -20,6 +20,7 @@ import com.mylife.app.MyLifeApp
 import com.mylife.app.data.FinanceTransaction
 import com.mylife.app.t
 import com.mylife.app.ui.theme.*
+import com.mylife.app.util.Sfx
 import com.mylife.app.util.n
 import kotlinx.coroutines.launch
 
@@ -48,7 +49,9 @@ fun FinanceScreen() {
                 }
                 Button({
                     val a = amount.toDoubleOrNull()
-                    if (a != null && a > 0) { scope.launch { db.transactions().upsert(FinanceTransaction(amount = a, type = if (income) "INCOME" else "EXPENSE", category = cat.ifBlank { t("عام", "General") })) }; amount = ""; cat = "" }
+                    val category = cat.trim().ifBlank { t("عام", "General") }   // نلتقطها قبل المسح
+                    val type = if (income) "INCOME" else "EXPENSE"
+                    if (a != null && a > 0) { scope.launch { db.transactions().upsert(FinanceTransaction(amount = a, type = type, category = category)) }; Sfx.add(); amount = ""; cat = "" }
                 }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("تسجيل", "Add")) }
             }
         }
@@ -57,7 +60,7 @@ fun FinanceScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(x.category, Modifier.weight(1f))
                     Text((if (x.type == "INCOME") "+" else "−") + n(x.amount.toInt()), fontWeight = FontWeight.Bold, color = if (x.type == "INCOME") Color(0xFF3F9B2F) else Color(0xFFE5484D))
-                    IconButton({ scope.launch { db.transactions().delete(x) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
+                    IconButton({ Sfx.delete(); scope.launch { db.transactions().delete(x) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
                 }
             }
         }

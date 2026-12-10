@@ -73,6 +73,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
     val done = tasks.count { it.done }
 
     LazyColumn(Modifier.fillMaxSize().screenBackground(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { AnnouncementBanner() }
         item {
             Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(28.dp))
                 ) {
@@ -97,7 +98,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
         }
         if (today?.open == true) item { HealthAlertBanner(today.minutes) }
-        item {
+        if (session.on("work")) item {
             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(Screen.Work) }, container = SkyBlue) {
                 Text(t("ساعات العمل اليوم", "Work today"), color = Color.White, fontSize = 13.sp)
                 Text(if (today != null) fmtDur(today.minutes) else t("لم يبدأ", "Not started"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -111,7 +112,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
         }
         if (session.calendar) item { CalendarCard(db) }
-        item {
+        if (session.on("heart")) item {
             val bpm = bpms.firstOrNull()?.value?.toInt()
             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(Screen.Heart) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

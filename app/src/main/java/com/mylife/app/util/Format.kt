@@ -9,10 +9,17 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
-fun n(x: Any): String {
-    val s = x.toString()
-    return if (AppSettings.lang == "en" || !AppSettings.arabicDigits) s else s.map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
+/** يوحّد كل الأرقام (غربية/عربية) على الشكل المختار في الإعدادات. */
+fun nd(s: String): String {
+    val toArabic = AppSettings.lang != "en" && AppSettings.arabicDigits
+    val sb = StringBuilder(s.length)
+    for (ch in s) {
+        val v = when (ch) { in '0'..'9' -> ch - '0'; in '٠'..'٩' -> ch - '٠'; in '۰'..'۹' -> ch - '۰'; else -> -1 }
+        if (v < 0) sb.append(ch) else sb.append(if (toArabic) '٠' + v else '0' + v)
+    }
+    return sb.toString()
 }
+fun n(x: Any): String = nd(x.toString())
 fun locale(): Locale = if (AppSettings.lang == "en") Locale.ENGLISH else Locale.forLanguageTag("ar-EG")
 fun minOfDay(ms: Long): Int { val z = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()); return z.hour * 60 + z.minute }
 fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()

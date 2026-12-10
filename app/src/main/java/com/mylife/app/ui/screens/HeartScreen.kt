@@ -32,7 +32,9 @@ import com.mylife.app.health.Eval
 import com.mylife.app.health.HealthEvaluator
 import com.mylife.app.t
 import com.mylife.app.ui.theme.*
+import com.mylife.app.util.Sfx
 import com.mylife.app.util.n
+import com.mylife.app.util.nd
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -65,7 +67,7 @@ fun HeartScreen() {
                         Text(t("نصائح المساعد - ", "Advice - ") + title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Pill(e.label, levelColor(e.level))
                     }
                     Spacer(Modifier.height(6.dp))
-                    e.tips.forEach { Text("• $it", fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                    e.tips.forEach { Text("• ${nd(it)}", fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
                     Text(HealthEvaluator.DISCLAIMER, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -86,7 +88,7 @@ fun HeartScreen() {
                     Button({
                         val v = bpmIn.toIntOrNull()
                         if (v == null || v !in 30..220) err = t("أدخل نبضاً صحيحاً (٣٠–٢٢٠)", "Enter a valid pulse (30–220)")
-                        else { err = null; scope.launch { db.health().upsert(HealthRecord(type = "BPM", value = v.toDouble())) }; bpmIn = "" }
+                        else { err = null; scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "BPM", value = v.toDouble())) }; bpmIn = "" }
                     }) { Text(t("حفظ", "Save")) }
                 }
             }
@@ -108,7 +110,7 @@ fun HeartScreen() {
                 Button({
                     val s = sys.toIntOrNull(); val d = dia.toIntOrNull()
                     if (s == null || d == null || s !in 60..299 || d !in 30..199 || s <= d) err = t("أدخل قراءة صحيحة", "Enter valid values")
-                    else { err = null; scope.launch { db.health().upsert(HealthRecord(type = "BP", value = s.toDouble(), value2 = d.toDouble())) }
+                    else { err = null; scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "BP", value = s.toDouble(), value2 = d.toDouble())) }
                         show(t("الضغط", "BP"), HealthEvaluator.bloodPressure(s, d)); sys = ""; dia = "" }
                 }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
                 Text(t("الطبيعي ١٢٠/٨٠ · فوق ١٣٠/٨٠ مرتفع · تحت ٩٠/٦٠ منخفض", "Normal 120/80 · above 130/80 high · below 90/60 low"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,7 +134,7 @@ fun HeartScreen() {
                 Button({
                     val v = sg.toIntOrNull()
                     if (v == null || v !in 20..699) err = t("أدخل قراءة صحيحة", "Enter a valid value")
-                    else { err = null; scope.launch { db.health().upsert(HealthRecord(type = "SUGAR", value = v.toDouble(), tag = if (fasting) "f" else "p")) }
+                    else { err = null; scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "SUGAR", value = v.toDouble(), tag = if (fasting) "f" else "p")) }
                         show(t("السكر", "Sugar"), HealthEvaluator.bloodSugar(v, fasting)); sg = "" }
                 }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("احفظ واديني نصائح", "Save & get advice")) }
                 Text(t("الطبيعي ٩٠–١٣٠ (صايم) · حتى ١٨٠ بعد الأكل · تحت ٧٠ هبوط", "Normal 90–130 fasting · up to 180 after meal · below 70 low"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -143,9 +145,9 @@ fun HeartScreen() {
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(t("نشاط اليوم", "Today's activity"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ scope.launch { db.health().upsert(HealthRecord(type = "WATER", value = 1.0)) } }, Modifier.weight(1f)) { Text(t("+ كوب", "+ cup")) }
-                    OutlinedButton({ scope.launch { db.health().upsert(HealthRecord(type = "STEPS", value = 500.0)) } }, Modifier.weight(1f)) { Text(t("+٥٠٠ خطوة", "+500 steps")) }
-                    OutlinedButton({ scope.launch { db.health().upsert(HealthRecord(type = "STEPS", value = 2000.0)) } }, Modifier.weight(1f)) { Text(t("+٢٠٠٠", "+2000")) }
+                    OutlinedButton({ scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "WATER", value = 1.0)) } }, Modifier.weight(1f)) { Text(t("+ كوب", "+ cup")) }
+                    OutlinedButton({ scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "STEPS", value = 500.0)) } }, Modifier.weight(1f)) { Text(t("+٥٠٠ خطوة", "+500 steps")) }
+                    OutlinedButton({ scope.launch { Sfx.add(); db.health().upsert(HealthRecord(type = "STEPS", value = 2000.0)) } }, Modifier.weight(1f)) { Text(t("+٢٠٠٠", "+2000")) }
                 }
                 Text(t("عداد الخطوات التلقائي بيتضاف مع Health Connect.", "Automatic step counting comes with Health Connect."), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

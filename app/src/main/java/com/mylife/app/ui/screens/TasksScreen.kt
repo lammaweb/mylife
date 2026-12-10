@@ -18,6 +18,7 @@ import com.mylife.app.MyLifeApp
 import com.mylife.app.data.TaskItem
 import com.mylife.app.t
 import com.mylife.app.ui.theme.*
+import com.mylife.app.util.Sfx
 import com.mylife.app.util.n
 import kotlinx.coroutines.launch
 
@@ -36,8 +37,15 @@ fun TasksScreen() {
                     Ring(if (tasks.isEmpty()) 0f else done / tasks.size.toFloat(), t("منجز", "Done"), "${n(done)}/${n(tasks.size)}", SkyBlue)
                     Column(Modifier.weight(1f)) {
                         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(t("مهمة جديدة", "New task")) }, singleLine = true)
-                        Button({ if (text.isNotBlank()) { scope.launch { db.tasks().upsert(TaskItem(title = text.trim())) }; text = "" } },
-                            Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("إضافة", "Add")) }
+                        Button({
+                            // نلتقط النص أولاً: الـ coroutine بتشتغل بعد ما نمسح الخانة فكان بيتحفظ فاضي
+                            val title = text.trim()
+                            if (title.isNotEmpty()) {
+                                scope.launch { db.tasks().upsert(TaskItem(title = title)) }
+                                Sfx.add()
+                                text = ""
+                            }
+                        }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BtnBg, contentColor = BtnFg)) { Text(t("إضافة", "Add")) }
                     }
                 }
             }
@@ -45,9 +53,9 @@ fun TasksScreen() {
         items(tasks, key = { it.id }) { tk ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(tk.done, { scope.launch { db.tasks().upsert(tk.copy(done = it)) } })
-                    Text(tk.title, Modifier.weight(1f), textDecoration = if (tk.done) TextDecoration.LineThrough else null)
-                    IconButton({ scope.launch { db.tasks().delete(tk) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
+                    Checkbox(tk.done, { checked -> if (checked) Sfx.done(); scope.launch { db.tasks().upsert(tk.copy(done = checked)) } })
+                    Text(tk.title.ifBlank { t("(بدون عنوان)", "(untitled)") }, Modifier.weight(1f), textDecoration = if (tk.done) TextDecoration.LineThrough else null)
+                    IconButton({ Sfx.delete(); scope.launch { db.tasks().delete(tk) } }) { Icon(Icons.Filled.Delete, "delete", tint = MaterialTheme.colorScheme.error) }
                 }
             }
         }

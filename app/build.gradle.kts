@@ -12,12 +12,14 @@ android {
         applicationId = "com.mylife.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("appVersion") as String?) ?: "0.1.0"
+        // رقم الإصدار يتبع رقم تشغيل GitHub Actions: 0.1.<رقم التشغيل>، ويطابق وسم الـ Release (v0.1.N)
+        val runNo = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = runNo ?: 1
+        versionName = "0.1.${runNo ?: 0}"
         // غيّر OWNER/REPO إلى مستودعك على GitHub (لازم يكون Public ليفحص التطبيق التحديثات)
-        buildConfigField("String", "GITHUB_REPO", "\"OWNER/REPO\"")
+        buildConfigField("String", "GITHUB_REPO", "\"lammaweb/mylife\"")
         // رابط لوحة المسؤول (مثل https://USER.github.io/REPO/). يظهر زر فتحها للمسؤول فقط داخل الإعدادات.
-        buildConfigField("String", "ADMIN_URL", "\"\"")
+        buildConfigField("String", "ADMIN_URL", "\"https://lammaweb.github.io/mylife/\"")
     }
     signingConfigs {
         create("release") {

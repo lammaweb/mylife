@@ -1,6 +1,7 @@
 package com.mylife.app.data.remote
 
 import com.google.firebase.auth.FirebaseAuth
+import com.mylife.app.BuildConfig
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
@@ -51,11 +52,15 @@ class AuthRepository {
     suspend fun ensureProfile() {
         val u = auth.currentUser ?: return
         val ref = db.collection("users").document(u.uid)
-        if (ref.get().await().exists()) return
+        if (ref.get().await().exists()) {
+            // يسجّل آخر ظهور وإصدار التطبيق ليعرف المسؤول مين محتاج تحديث
+            ref.update(mapOf("lastSeen" to FieldValue.serverTimestamp(), "appVersion" to BuildConfig.VERSION_NAME)).await()
+            return
+        }
         ref.set(mapOf(
             "name" to (u.displayName ?: u.email?.substringBefore('@') ?: ""), "email" to (u.email ?: ""),
             "role" to "user", "active" to true, "features" to mapOf("clock" to true, "calendar" to true),
-            "createdAt" to FieldValue.serverTimestamp()
+            "createdAt" to FieldValue.serverTimestamp(), "lastSeen" to FieldValue.serverTimestamp(), "appVersion" to BuildConfig.VERSION_NAME
         )).await()
     }
 

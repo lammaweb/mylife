@@ -98,18 +98,18 @@ fun WorkScreen() {
                 Spacer(Modifier.height(12.dp))
                 if (staleOpen) {
                     Text(t("عندك حضور مفتوح من أكتر من ٢٠ ساعة بدون انصراف.", "You have a check-in open for more than 20 hours."), color = MaterialTheme.colorScheme.error)
-                    TextButton({ scope.launch { db.work().delete(open!!); WorkAlerts.cancel(ctx) } }) { Text(t("حذف الحضور القديم", "Delete old check-in")) }
+                    TextButton({ Sfx.delete(); scope.launch { db.work().delete(open!!); WorkAlerts.cancel(ctx) } }) { Text(t("حذف الحضور القديم", "Delete old check-in")) }
                 } else Button(
                     onClick = {
                         scope.launch {
                             val o = open
-                            if (o != null) { db.work().upsert(o.copy(endAt = System.currentTimeMillis())); WorkAlerts.cancel(ctx) }
+                            if (o != null) { db.work().upsert(o.copy(endAt = System.currentTimeMillis())); WorkAlerts.cancel(ctx); Sfx.done() }
                             else {
                                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                                     notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 val ms = System.currentTimeMillis()
                                 db.work().upsert(WorkSession(startAt = ms, lateMinutes = maxOf(0, minOfDay(ms) - WorkLogic.START)))
-                                WorkAlerts.schedule(ctx, ms)
+                                WorkAlerts.schedule(ctx, ms); Sfx.add()
                             }
                         }
                     },
@@ -181,6 +181,7 @@ fun WorkScreen() {
         item { Copyright() }
     }
     if (manual) ManualDialog(ym, onDismiss = { manual = false }) { day, a, b ->
+        Sfx.add()
         scope.launch {
             val d = ym.atDay(day); val s = dayStartMs(d)
             db.work().deleteRange(s, s + 86_399_999L)

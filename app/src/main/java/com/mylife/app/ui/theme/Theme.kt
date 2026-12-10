@@ -122,7 +122,7 @@ fun levelColor(l: Level): Color = when (l) {
 @Composable
 fun Pill(text: String, color: Color) {
     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = .16f)).padding(horizontal = 10.dp, vertical = 2.dp)) {
-        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(com.mylife.app.util.nd(text), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
